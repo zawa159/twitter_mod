@@ -30,3 +30,21 @@
 
 /* 投稿詳細ではアクション行の下に独立した1行を確保する。 */
 .twm-original-detail { flex: 0 0 auto; align-self: stretch; margin: 4px 0 6px; }
+
+/* 動画の標準コントロール行にだけ追加。表示・非表示は親の操作バーに従う。 */
+.twm-speed-group { display: inline-flex; align-items: center; flex: 0 0 auto; gap: 0; white-space: nowrap; color: #fff; margin-inline: 2px auto; font: 600 12px/1.3 system-ui, sans-serif; }
+.twm-speed-presets { display: inline-flex; align-items: center; gap: 2px; }
+.twm-speed-presets button { box-sizing: border-box; min-width: 24px; padding: 3px 4px; border: 0; border-radius: 4px; background: transparent; color: #fff; font: inherit; cursor: pointer; }
+.twm-speed-presets button[aria-pressed="true"] { background: #fff; color: #111; }
+.twm-speed-presets button:hover:not([aria-pressed="true"]) { background: rgba(255,255,255,.22); }
+.twm-speed-presets button:focus-visible, .twm-speed-select:focus-visible { outline: 2px solid #1d9bf0; outline-offset: 1px; }
+.twm-speed-select { display: none; min-width: 0; max-width: 60px; border: 0; border-radius: 4px; background: #202020; color: #fff; font: inherit; padding: 3px 1px; cursor: pointer; }
+.twm-speed-compact .twm-speed-presets { display: none; }
+.twm-speed-compact .twm-speed-select { display: block; }
+.twm-speed-position { position: relative; }
+.twm-speed-feedback { position: absolute; z-index: 100; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 8px 16px; border-radius: 8px; background: rgba(0,0,0,.72); color: #fff; font: 600 22px/1.3 system-ui,sans-serif; pointer-events: none; }
+
+/* 再生ボタン側の伸縮・自動余白で倍速ボタンが離れないようにする。
+   余白は倍速グループの後ろに集め、右側の標準操作を維持する。
+   倍速グループが削除されると、このルールも自動的に解除される。 */
+:has(+ .twm-speed-group) { flex: 0 1 auto !important; margin-inline-end: 0 !important; }
