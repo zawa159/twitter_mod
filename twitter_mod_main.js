@@ -19,6 +19,7 @@
       originalButtons: document.querySelectorAll('.twm-original-open').length,
       fullscreenButtons: active.has('windowFullscreen') ? app.features.find(feature => feature.id === 'windowFullscreen').countControls() : 0,
       speedControls: document.querySelectorAll('.twm-speed-group').length,
+      dmDefaultFilter: app.features.find(feature => feature.id === 'dmDefaultFilter')?.stats(),
       dmVideo: app.features.find(feature => feature.id === 'dmVideo')?.stats(),
       rates: videos.slice(0, 5).map(video => video.playbackRate),
       volumes: videos.slice(0, 5).map(video => Math.round(video.volume * 100)) });

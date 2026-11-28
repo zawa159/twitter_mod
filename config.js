@@ -7,6 +7,7 @@
     hideAds: true,
     playbackSpeed: true,
     dmVideo: true,
+    dmDefaultFilter: true,
     videoVolume: 0.3
   });
   const features = [];

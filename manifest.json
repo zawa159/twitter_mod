@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Twitter Mod",
-  "version": "0.2.7",
+  "version": "0.2.9",
   "description": "X / Twitter の動画・画像・タイムラインを使いやすくする個人用拡張機能",
   "permissions": [
     "storage",
@@ -30,6 +30,7 @@
         "features/hide_ads.js",
         "features/playback_speed.js",
         "features/dm_video.js",
+        "features/dm_default_filter.js",
         "twitter_mod_main.js"
       ],
       "run_at": "document_idle"
