@@ -1,0 +1,39 @@
+{
+  "manifest_version": 3,
+  "name": "Twitter Mod",
+  "version": "0.1.7",
+  "description": "X / Twitter の動画・画像・タイムラインを使いやすくする個人用拡張機能",
+  "permissions": [
+    "storage",
+    "activeTab"
+  ],
+  "action": {
+    "default_title": "Twitter Mod",
+    "default_popup": "popup/popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://x.com/*",
+        "https://twitter.com/*",
+        "https://www.x.com/*",
+        "https://www.twitter.com/*"
+      ],
+      "css": [
+        "styles/twitter_mod.css"
+      ],
+      "js": [
+        "config.js",
+        "features/window_fullscreen.js",
+        "features/original_image.js",
+        "features/remember_volume.js",
+        "features/hide_ads.js",
+        "twitter_mod_main.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "background": {
+    "service_worker": "background.js"
+  }
+}

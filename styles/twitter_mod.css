@@ -1,0 +1,32 @@
+/* Top Layer を使用し、タイムラインの祖先要素は変更しない。 */
+.twm-window-fullscreen {
+  position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important;
+  max-width: none !important; max-height: none !important; min-width: 0 !important; min-height: 0 !important;
+  margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important;
+  z-index: 2147483647 !important; background: #000 !important; overflow: hidden !important;
+  transform: none !important; aspect-ratio: auto !important;
+}
+.twm-window-fullscreen::backdrop { background: #000; }
+/* 広告のDOMは移動・削除せず、折りたたみボタン以外の内容だけ隠す。 */
+.twm-ad-collapsed { min-height: 0 !important; height: auto !important; padding-block: 0 !important; }
+.twm-ad-collapsed > :not(.twm-ad-toggle) { display: none !important; }
+.twm-ad-toggle { display: block; box-sizing: border-box; width: 100%; min-height: 26px; flex: 0 0 auto; align-self: stretch; text-align: left; padding: 4px 14px; border: 0; border-block-end: 1px solid rgba(127,127,127,.28); background: transparent; color: inherit; opacity: .72; font: 12px/1.4 system-ui,sans-serif; cursor: pointer; }
+.twm-ad-toggle:hover { background: rgba(127,127,127,.12); opacity: 1; }
+.twm-ad-toggle:focus-visible { outline: 2px solid #1d9bf0; outline-offset: -2px; }
+.twm-window-fullscreen video { width: 100% !important; height: 100% !important; max-width: none !important; max-height: none !important; object-fit: contain !important; }
+.twm-window-fullscreen > div:first-child { width: 100% !important; height: 100% !important; max-height: none !important; }
+.twm-original-group { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin: 8px 0 4px; }
+.twm-original-link { display: inline-flex; align-items: center; border: 1px solid currentColor; border-radius: 999px; padding: 3px 9px; color: inherit; text-decoration: none; font: 12px system-ui, sans-serif; line-height: 1.4; background: transparent; }
+.twm-original-link:hover { text-decoration: underline; }
+
+.twm-original-controls { display: inline-flex; align-items: stretch; gap: 3px; }
+.twm-original-control { display: inline-flex; align-items: center; justify-content: center; border: 1px solid currentColor; border-radius: 999px; padding: 3px 9px; color: inherit; font: 12px system-ui, sans-serif; line-height: 1.4; background: transparent; cursor: pointer; }
+.twm-original-toggle { padding-inline: 8px; }
+.twm-original-control:hover, .twm-original-toggle[aria-expanded="true"], .twm-original-panel .twm-original-link:hover { background: rgba(127, 127, 127, .16); }
+.twm-original-control:disabled { opacity: .55; cursor: wait; }
+.twm-original-panel { display: flex; flex-wrap: wrap; gap: 5px; padding: 5px; border: 1px solid rgba(127,127,127,.5); border-radius: 8px; }
+.twm-original-panel[hidden] { display: none !important; }
+.twm-original-control:focus-visible, .twm-original-link:focus-visible { outline: 2px solid #1d9bf0; outline-offset: 2px; }
+
+/* 投稿詳細ではアクション行の下に独立した1行を確保する。 */
+.twm-original-detail { flex: 0 0 auto; align-self: stretch; margin: 4px 0 6px; }
