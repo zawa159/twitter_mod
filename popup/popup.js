@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const app = globalThis.TwitterMod;
-  const keys = ['windowFullscreen', 'originalImage', 'rememberVolume', 'hideAds', 'playbackSpeed'];
+  const keys = ['windowFullscreen', 'originalImage', 'rememberVolume', 'hideAds', 'playbackSpeed', 'dmVideo'];
   const volume = document.getElementById('videoVolume');
   const output = document.getElementById('volumeValue');
   const status = document.getElementById('status');
@@ -40,7 +40,7 @@
       }
       const info = await chrome.tabs.sendMessage(tab.id, {type: 'twm-status'});
       if (!info?.initialized) { diagnostic.textContent = 'ページ側の初期化未完了。再確認してください。' + (info?.errors ? '\n' + JSON.stringify(info.errors) : ''); return; }
-      diagnostic.textContent = `接続済み v${info.version} / 有効 ${info.active.length} 機能\n画像 ${info.images} 枚 / 原寸ボタン ${info.originalButtons} 個\n動画 ${info.videos} 本 / プレイヤー ${info.players} 個\n標準全画面ボタン ${info.fullscreenButtons} 個\n倍速操作 ${info.speedControls ?? 0} 組 / 再生速度: ${(info.rates ?? []).join('x, ') || '動画なし'}${info.rates?.length ? 'x' : ''}\n広告 ${info.totalAds ?? 0} 件 / 折りたたみ ${info.collapsedAds ?? 0} 件\n実際の音量: ${info.volumes.length ? info.volumes.join('%, ') + '%' : '動画なし'}`;
+      diagnostic.textContent = `接続済み v${info.version} / 有効 ${info.active.length} 機能\n画像 ${info.images} 枚 / 原寸ボタン ${info.originalButtons} 個\n動画 ${info.videos} 本 / プレイヤー ${info.players} 個\n標準全画面ボタン ${info.fullscreenButtons} 個\n倍速操作 ${info.speedControls ?? 0} 組 / 再生速度: ${(info.rates ?? []).join('x, ') || '動画なし'}${info.rates?.length ? 'x' : ''}\n広告 ${info.totalAds ?? 0} 件 / 折りたたみ ${info.collapsedAds ?? 0} 件\nDM 元投稿 ${info.dmVideo?.opened ?? 0} 件 / 自動再生停止 ${info.dmVideo?.paused ?? 0} 回\nDM 操作 ${info.dmVideo?.dmClicks ?? 0} / 候補操作 ${info.dmVideo?.clicks ?? 0} / プレビュー ${info.dmVideo?.previews ?? 0} / ビューアー ${info.dmVideo?.viewers ?? 0}\nDM プレビュー自動再生抑制 ${info.dmVideo?.blockedPreviews ?? 0} 本\nDM Shadow DOM ${info.dmVideo?.shadowRoots ?? 0} 個 / 対象動画 ${info.dmVideo?.shadowPreviews ?? 0} 本\nDM 判定: ${info.dmVideo?.last ?? "未起動"}\n実際の音量: ${info.volumes.length ? info.volumes.join('%, ') + '%' : '動画なし'}`;
       if (info.version !== chrome.runtime.getManifest().version) diagnostic.textContent += '\n旧版のページ処理です。ページを再読み込みしてください。';
       if (Object.keys(info.errors).length) diagnostic.textContent += '\nエラー: ' + JSON.stringify(info.errors);
     } catch (error) {

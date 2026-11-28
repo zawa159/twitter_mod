@@ -1,10 +1,15 @@
 // 複数タブをポップアップブロックに依存せず開くための MV3 Service Worker。
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message?.type !== 'twm-open-originals') return;
+  if (!['twm-open-originals', 'twm-open-dm-post'].includes(message?.type)) return;
   const source = sender.url || sender.tab?.url || '';
   if (sender.id !== chrome.runtime.id || !sender.tab || !/^https:\/\/(?:www\.)?(?:x|twitter)\.com(?:\/|$)/.test(source)) {
     sendResponse({ok: false, error: '対象外の送信元'});
     return;
+  }
+  if (message.type === 'twm-open-dm-post') {
+    if (typeof message.url !== 'string' || !/^https:\/\/x\.com\/i\/web\/status\/\d+$/.test(message.url)) { sendResponse({ok: false, error: '対象外の投稿URL'}); return; }
+    chrome.tabs.create({url: message.url, active: true, windowId: sender.tab.windowId, index: sender.tab.index + 1}).then(() => sendResponse({ok: true}), error => sendResponse({ok: false, error: String(error)}));
+    return true;
   }
   if (!Array.isArray(message.urls) || !message.urls.length || message.urls.length > 32) {
     sendResponse({ok: false, error: '画像件数が不正です'});

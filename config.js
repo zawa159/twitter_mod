@@ -6,6 +6,7 @@
     rememberVolume: true,
     hideAds: true,
     playbackSpeed: true,
+    dmVideo: true,
     videoVolume: 0.3
   });
   const features = [];
