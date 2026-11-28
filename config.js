@@ -4,6 +4,7 @@
     windowFullscreen: true,
     originalImage: true,
     rememberVolume: true,
+    volumeWheel: true,
     hideAds: true,
     playbackSpeed: true,
     dmVideo: true,

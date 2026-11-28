@@ -18,6 +18,7 @@
       totalAds: document.querySelectorAll('.twm-ad').length,
       originalButtons: document.querySelectorAll('.twm-original-open').length,
       fullscreenButtons: active.has('windowFullscreen') ? app.features.find(feature => feature.id === 'windowFullscreen').countControls() : 0,
+      volumeWheelOperations: app.features.find(feature => feature.id === 'volumeWheel')?.stats() ?? 0,
       speedControls: document.querySelectorAll('.twm-speed-group').length,
       dmDefaultFilter: app.features.find(feature => feature.id === 'dmDefaultFilter')?.stats(),
       dmVideo: app.features.find(feature => feature.id === 'dmVideo')?.stats(),

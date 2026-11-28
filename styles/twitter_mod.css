@@ -48,3 +48,7 @@
    余白は倍速グループの後ろに集め、右側の標準操作を維持する。
    倍速グループが削除されると、このルールも自動的に解除される。 */
 :has(+ .twm-speed-group) { flex: 0 1 auto !important; margin-inline-end: 0 !important; }
+
+/* ホイール音量は操作時のみ表示。動画の操作・クリックを遮らない。 */
+.twm-volume-position { position: relative; }
+.twm-volume-feedback { position: absolute; z-index: 101; top: 12%; left: 50%; transform: translateX(-50%); padding: 6px 12px; border-radius: 7px; background: rgba(0,0,0,.72); color: #fff; font: 600 16px/1.4 system-ui,sans-serif; white-space: nowrap; pointer-events: none; }
