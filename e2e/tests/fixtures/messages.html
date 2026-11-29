@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<title>模擬チャット</title>
+<section>
+  <h1>チャット</h1>
+  <button id="filter" aria-controls="choices" aria-expanded="false">すべて</button>
+  <div id="choices" role="menu" hidden>
+    <button role="menuitem">すべて</button>
+    <button role="menuitem">直接</button>
+  </div>
+</section>
+<div id="chat"></div>
+<script>
+  const filter = document.querySelector('#filter');
+  const choices = document.querySelector('#choices');
+  filter.addEventListener('click', () => {
+    choices.hidden = !choices.hidden;
+    filter.setAttribute('aria-expanded', String(!choices.hidden));
+  });
+  choices.addEventListener('click', event => {
+    if (!event.target.matches('button')) return;
+    filter.textContent = event.target.textContent;
+    choices.hidden = true;
+    filter.setAttribute('aria-expanded', 'false');
+  });
+  const root = document.querySelector('#chat').attachShadow({ mode: 'open' });
+  root.innerHTML = '<a href="/fixture/status/123"><span id="_xchat-embed-fixture"></span>' +
+    '<div data-testid="post-single-media"><video autoplay muted width="320" height="180"></video></div></a>';
+</script>
+</html>

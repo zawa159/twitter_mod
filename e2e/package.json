@@ -1,0 +1,12 @@
+{
+  "name": "twitter-mod-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test": "playwright test",
+    "preview": "node preview.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1"
+  }
+}

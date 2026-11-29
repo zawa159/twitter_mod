@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<title>模擬タイムライン</title>
+<main>
+  <article data-testid="tweet" id="normal">
+    <div data-testid="tweetText">広告という単語を含む通常投稿</div>
+    <div data-testid="tweetPhoto">
+      <img src="https://pbs.twimg.com/media/fixture-one?format=jpg&amp;name=small" alt="画像1">
+      <img src="https://pbs.twimg.com/media/fixture-two?format=jpg&amp;name=small" alt="画像2">
+    </div>
+    <div data-testid="videoPlayer" style="width: 480px">
+      <video width="480" height="240"></video>
+      <div style="display: flex">
+        <button data-testid="playButton" aria-label="再生">再生</button>
+        <span>0:00 / 0:10</span>
+        <button data-testid="fullscreenButton" aria-label="全画面">全画面</button>
+      </div>
+    </div>
+  </article>
+  <article data-testid="tweet" id="ad">
+    <div data-testid="promotedIndicator">広告</div>
+    <div data-testid="tweetText">広告投稿</div>
+  </article>
+</main>
+</html>
