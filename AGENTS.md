@@ -2,7 +2,7 @@
 
 作業前に [AddonPrograms の共通ルール](../AGENTS.md) を確認してください。
 
-Git 運用は [共通ルールの Git と作業報告](../AGENTS.md#git-と作業報告) に従う。dev で自動テストと `TASKS.md` の更新を行い、コミットと origin/dev への push は個別承認なしで実施できる。正式版として利用する main/master への反映には、ユーザーによる実機確認と明示承認が必要。
+Git 運用は [共通ルールの Git と作業報告](../AGENTS.md#git-と作業報告) に従う。開発・修正と自動テストの後に `TASKS.md` を更新し、個別承認なしで `dev` へのコミットと `origin/dev` への push まで行う。実機確認は公開後に依頼する。今後の個別指示に明示された push 禁止は優先する。正式版の `main` / `master` への反映はユーザーの実機確認と明示承認の後に行う。
 
 - プロジェクトルートから `npm.cmd --prefix e2e test` を実行します。
 - 手動確認は `npm.cmd --prefix e2e run preview` を使用します。[手順](e2e/README.md)を参照してください。
