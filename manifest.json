@@ -2,6 +2,7 @@
   "manifest_version": 3,
   "name": "Twitter Mod",
   "version": "0.2.11",
+  "version_name": "0.2.11 (dev)",
   "description": "X / Twitter の動画・画像・タイムラインを使いやすくする個人用拡張機能",
   "permissions": [
     "storage",
