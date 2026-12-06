@@ -12,6 +12,17 @@
     videoVolume: 0.3
   });
   const features = [];
+  const volumeSaveMs = 120;
+  let storedVolume = defaults.videoVolume;
+  let pendingVolume = null;
+  let volumeTimer = null;
+  let volumeWriting = false;
+  let volumeFlushRequested = false;
+
+  function scheduleVolumeSave() {
+    if (volumeTimer === null && !volumeWriting) volumeTimer = setTimeout(app.flushVideoVolume, volumeSaveMs);
+  }
+
   const app = {
     defaults,
     settings: { ...defaults },
@@ -29,6 +40,7 @@
       for (const key of Object.keys(defaults)) {
         app.settings[key] = app.normalize(key, values[key]);
       }
+      storedVolume = app.settings.videoVolume;
     },
     normalize(key, value) {
       if (key === 'videoVolume') return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : defaults[key];
@@ -39,6 +51,40 @@
       value = app.normalize(key, value);
       app.settings[key] = value;
       await chrome.storage.local.set({ [key]: value });
+    },
+    queueVideoVolume(value) {
+      value = app.normalize('videoVolume', value);
+      // 再生中の操作は同期的に反映し、保存は操作のまとまりごとに行う。
+      app.settings.videoVolume = value;
+      pendingVolume = value;
+      scheduleVolumeSave();
+    },
+    flushVideoVolume() {
+      clearTimeout(volumeTimer);
+      volumeTimer = null;
+      if (pendingVolume === null) return;
+      if (volumeWriting) {
+        volumeFlushRequested = true;
+        return;
+      }
+      const value = pendingVolume;
+      pendingVolume = null;
+      if (value === storedVolume) return;
+      volumeWriting = true;
+      chrome.storage.local.set({ videoVolume: value })
+        .catch(error => console.warn('[Twitter Mod] 音量保存失敗', error))
+        .finally(() => {
+          volumeWriting = false;
+          if (volumeFlushRequested) {
+            volumeFlushRequested = false;
+            app.flushVideoVolume();
+          } else if (pendingVolume !== null) scheduleVolumeSave();
+        });
+    },
+    acceptStoredVolume(value) {
+      storedVolume = app.normalize('videoVolume', value);
+      // 別タブや直前の保存通知で、操作中の新しいローカル値を巻き戻さない。
+      return pendingVolume === null || pendingVolume === storedVolume;
     },
     getPlayer(element) {
       if (!(element instanceof Element)) return null;

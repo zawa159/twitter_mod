@@ -68,7 +68,7 @@
     const next = Math.max(0, Math.min(100, Math.round(video.volume * 100) + direction * step)) / 100;
     if (Math.abs(next - video.volume) > 0.0001) {
       // 保存値を先に同期更新することで、音量記憶側がユーザー操作をリセットしない。
-      if (app.settings.rememberVolume) app.setSetting('videoVolume', next).catch(error => console.warn('[Twitter Mod] ホイール音量保存失敗', error));
+      if (app.settings.rememberVolume) app.queueVideoVolume(next);
       video.volume = next;
       operations++;
     }

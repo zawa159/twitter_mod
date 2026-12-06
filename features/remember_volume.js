@@ -4,6 +4,7 @@
   let state = new WeakMap();
   let intent = new WeakMap();
   let dragVideo = null;
+  const videos = new Set();
   const tolerance = 0.001;
   function getState(video) {
     if (!state.has(video)) state.set(video, { expected: null, resets: [] });
@@ -54,7 +55,7 @@
     current.expected = null;
     if (Math.abs(actual - app.settings.videoVolume) < tolerance) return;
     if (video === dragVideo || (intent.get(video) ?? -1) >= performance.now()) {
-      app.setSetting('videoVolume', actual).catch(error => console.warn('[Twitter Mod] 音量保存失敗', error));
+      app.queueVideoVolume(actual);
       return;
     }
     apply(video);
@@ -70,19 +71,25 @@
     id: 'rememberVolume',
     enable() { for (const [name, callback] of listeners) window.addEventListener(name, callback, true); },
     scan() {
+      for (const video of videos) if (!document.contains(video)) videos.delete(video);
+      if (dragVideo && !document.contains(dragVideo)) dragVideo = null;
       for (const video of document.querySelectorAll('video')) {
+        videos.add(video);
         if (!state.has(video)) apply(video, true);
       }
     },
     onSettingsChanged(changes) {
       if (!('videoVolume' in changes)) return;
-      for (const video of document.querySelectorAll('video')) {
-        if (video !== dragVideo && (intent.get(video) ?? -1) < performance.now()) apply(video, true);
+      for (const video of videos) {
+        if (!document.contains(video)) videos.delete(video);
+        else if (video !== dragVideo && (intent.get(video) ?? -1) < performance.now()) apply(video, true);
       }
     },
     onNavigate() { dragVideo = null; intent = new WeakMap(); },
     disable() {
       for (const [name, callback] of listeners) window.removeEventListener(name, callback, true);
+      app.flushVideoVolume();
+      videos.clear();
       state = new WeakMap(); intent = new WeakMap(); dragVideo = null;
     }
   });

@@ -15,12 +15,9 @@
   const embedMedia = '[data-testid="post-single-media"]';
   const guarded = new Map();
   const blockedPreviews = new Map();
-  // document の監視では ShadowRoot 内の変更・非 composed の play は届かない。
-  // この機能だけが open root を監視し、他の5機能には影響させない。
-  const roots = new Map();
-  let discoveryTimer = null, rootScanTimer = null, enabled = false;
-  let lastDiscovery = -Infinity;
-  let pending = null;
+  // 非 composed の play は ShadowRoot ごとに受け取る。
+  const roots = new Set();
+  let pending = null, pendingTimer = null;
   let opened = 0, paused = 0, clicks = 0, previews = 0, viewers = 0, dmClicks = 0, last = '待機中';
   const dmRoute = () => /^\/(?:messages|i\/(?:chat|messages))(?:\/|$)/.test(location.pathname);
   function visible(n) {
@@ -131,7 +128,7 @@
     blockedPreviews.delete(video);
   }
   function openPost(url) {
-    pending = null;
+    clearPending();
     chrome.runtime.sendMessage({type: 'twm-open-dm-post', url}).then(result => {
       if (result?.ok) { opened++; last = '元投稿を新規タブで表示'; }
       else { last = '新規タブ作成失敗'; console.warn('[Twitter Mod] DM 投稿を開けませんでした', result?.error); }
@@ -165,8 +162,15 @@
     }
     return null;
   }
-  function arm(target, strong) {
-    pending = { until: performance.now() + 5000, strong, videos: new Set([...document.querySelectorAll('video')].filter(visible)), url: location.href, target };
+  function clearPending() {
+    clearTimeout(pendingTimer);
+    pendingTimer = null;
+    pending = null;
+  }
+  function arm(strong) {
+    clearPending();
+    pending = { until: performance.now() + 5000, strong, videos: new WeakSet([...document.querySelectorAll('video')].filter(visible)), url: location.href };
+    pendingTimer = setTimeout(clearPending, 5000);
   }
   function onClick(event) {
     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
@@ -190,7 +194,7 @@
     const preview = findPreview(target);
     if (!preview) return;
     clicks++; dmClicks++; previews++;
-    arm(target, true);
+    arm(strong);
     const url = findTweet(preview);
     last = 'DM操作検出・投稿URL未特定';
     if (!url) return;
@@ -252,85 +256,48 @@
       if (sharedVideo(v)) stopPreview(v);
     }
   }
-  function unwatch(root, observer) {
-    observer.disconnect();
+  function unwatch(root) {
     root.removeEventListener('play', onPlay, true);
-    // 通常のユーザークリックは window capture の composedPath で処理される。
-    // root 内だけに届く click にも対応する。
     root.removeEventListener('click', onClick, true);
     roots.delete(root);
   }
-  function scheduleRootScan() {
-    if (!enabled || rootScanTimer !== null) return;
-    rootScanTimer = setTimeout(() => {
-      rootScanTimer = null;
-      if (!enabled) return;
-      discoverRoots();
-      scanAllPreviews();
-    }, 60);
-  }
-  function watch(root) {
-    if (roots.has(root)) return;
-    const observer = new MutationObserver(scheduleRootScan);
-    roots.set(root, observer);
-    root.addEventListener('play', onPlay, true);
-    root.addEventListener('click', onClick, true);
-    observer.observe(root, {childList: true, subtree: true, attributes: true,
-      attributeFilter: ['autoplay', 'src', 'poster', 'id', 'href', 'data-testid', 'aria-label']});
-    scanPreviews(root);
-  }
-  function discoverRoots(force = false) {
-    const now = performance.now();
-    if (!force && now - lastDiscovery < 750) return;
-    lastDiscovery = now;
-    for (const [root, observer] of roots) if (!root.host.isConnected) unwatch(root, observer);
-    // attachShadow は外側の document observer に通知されないため定期的にも探索する。
-    // 入れ子の open root を含む。URLやパネルの位置では限定しない。
-    const queue = [document];
-    for (let i = 0; i < queue.length; i++) {
-      for (const node of queue[i].querySelectorAll('*')) {
-        const root = node.shadowRoot;
-        if (!root) continue;
-        watch(root);
-        queue.push(root);
-      }
+  function onDmUpdate(changes, scopes, observedRoots) {
+    for (const root of roots) if (!observedRoots.has(root)) unwatch(root);
+    for (const root of observedRoots.keys()) {
+      if (roots.has(root)) continue;
+      roots.add(root);
+      root.addEventListener('play', onPlay, true);
+      // root 内だけに届く click にも対応する。
+      root.addEventListener('click', onClick, true);
+    }
+    for (const [video, state] of blockedPreviews) {
+      if (!video.isConnected || !sharedVideo(video)) releasePreview(video, state);
+    }
+    for (const root of changes) {
+      const bases = scopes.get(root);
+      if (!bases) continue;
+      for (const base of bases) scanPreviews(base);
     }
   }
-  function scanAllPreviews() {
-    for (const [v, state] of blockedPreviews) if (!v.isConnected || !sharedVideo(v)) releasePreview(v, state);
-    scanPreviews(document);
-    for (const root of roots.keys()) if (root.host.isConnected) scanPreviews(root);
-  }
   function scan() {
-    if (!enabled) return;
-    discoverRoots();
-    scanAllPreviews();
     for (const [v, s] of guarded) if (!v.isConnected || !s.host.isConnected || !visible(v)) guarded.delete(v);
-    if (pending && performance.now() > pending.until) pending = null;
     if (pending) for (const v of document.querySelectorAll('video')) guard(v);
   }
   const listeners = [['click', onClick], ['play', onPlay], ['pointerdown', onIntent], ['keydown', onIntent]];
   app.register({id: 'dmVideo',
-    enable() {
-      enabled = true;
-      lastDiscovery = -Infinity;
-      for (const [e, f] of listeners) window.addEventListener(e, f, true);
-      scan();
-      discoveryTimer = setInterval(() => { if (!document.hidden) scan(); }, 1000);
-    }, scan,
+    enable() { for (const [e, f] of listeners) window.addEventListener(e, f, true); },
+    scan,
+    onDmUpdate,
     stats() { return {opened, paused, clicks, dmClicks, previews, viewers, blockedPreviews: blockedPreviews.size,
       shadowRoots: roots.size, shadowPreviews: [...blockedPreviews.keys()].filter(v => v.getRootNode() instanceof ShadowRoot).length, last}; },
-    onNavigate(newUrl) { if (/\/status\/\d+/.test(new URL(newUrl).pathname)) pending = null; lastDiscovery = -Infinity; },
+    onNavigate(newUrl) { if (/\/status\/\d+/.test(new URL(newUrl).pathname)) clearPending(); },
     disable() {
-      enabled = false;
-      clearInterval(discoveryTimer); discoveryTimer = null;
-      clearTimeout(rootScanTimer); rootScanTimer = null;
       for (const [e, f] of listeners) window.removeEventListener(e, f, true);
-      for (const [root, observer] of roots) unwatch(root, observer);
+      for (const root of roots) unwatch(root);
       for (const [v,s] of guarded) if (v.isConnected && s.autoplay) v.setAttribute('autoplay', '');
       guarded.clear();
       for (const [v, state] of blockedPreviews) releasePreview(v, state);
-      pending = null;
+      clearPending();
     }
   });
 })();
