@@ -1,14 +1,26 @@
 {
   "manifest_version": 3,
   "name": "Twitter Mod",
-  "version": "0.2.11",
-  "version_name": "0.2.11 (dev)",
+  "version": "0.2.11.1",
+  "version_name": "0.2.11.1 (dev)",
+  "icons": {
+    "16": "assets/icons/icon16.png",
+    "32": "assets/icons/icon32.png",
+    "48": "assets/icons/icon48.png",
+    "128": "assets/icons/icon128.png"
+  },
   "description": "X / Twitter の動画・画像・タイムラインを使いやすくする個人用拡張機能",
   "permissions": [
     "storage",
     "activeTab"
   ],
   "action": {
+    "default_icon": {
+      "16": "assets/icons/icon16.png",
+      "32": "assets/icons/icon32.png",
+      "48": "assets/icons/icon48.png",
+      "128": "assets/icons/icon128.png"
+    },
     "default_title": "Twitter Mod",
     "default_popup": "popup/popup.html"
   },
