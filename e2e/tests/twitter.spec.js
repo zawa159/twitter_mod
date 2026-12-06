@@ -14,11 +14,15 @@ const test = base.extend({
   extension: async ({}, use, testInfo) => {
     const profile = await mkdtemp(path.join(tmpdir(), 'twitter-mod-e2e-'));
     const logs = [];
+    const errors = [];
     let context;
-    try {
+    async function open() {
       context = await launchExtension(profile, true, ['--host-resolver-rules=MAP * ~NOTFOUND']);
-      context.on('console', message => logs.push('[' + message.type() + '] ' + message.text()));
-      context.on('weberror', error => logs.push(error.error().stack));
+      context.on('console', message => {
+        logs.push('[' + message.type() + '] ' + message.text());
+        if (['error', 'warning'].includes(message.type()) && message.text().includes('[Twitter Mod]')) errors.push(message.text());
+      });
+      context.on('weberror', error => { errors.push(error.error().message); logs.push(error.error().stack); });
       await context.route(/^https?:\/\//, route => {
         const url = route.request().url();
         const fixture = fixtures.get(url);
@@ -28,7 +32,15 @@ const test = base.extend({
         return route.abort();
       });
       const worker = await getExtensionWorker(context);
-      await use({ context, worker });
+      return { context, worker };
+    }
+    async function restart() {
+      await context.close();
+      return open();
+    }
+    try {
+      await use({ ...await open(), restart });
+      expect(errors).toEqual([]);
     } finally {
       try {
         try {
@@ -109,6 +121,11 @@ test('全画面ボタンと Esc で同じプレイヤーを最大化・復元す
   await page.keyboard.press('Escape');
   await expect(player).not.toHaveClass(/twm-window-fullscreen/);
   await expect(page.locator('.twm-fullscreen-placeholder')).toHaveCount(0);
+  await player.hover();
+  await page.keyboard.press('f');
+  await expect(player).toHaveClass(/twm-window-fullscreen/);
+  await page.keyboard.press('f');
+  await expect(player).not.toHaveClass(/twm-window-fullscreen/);
 });
 
 test('倍速ボタンが動画と選択表示を更新する', async ({ extension: { context } }) => {
@@ -187,3 +204,44 @@ test('DM 共有動画の自動再生を抑え、クリックで元の投稿を�
   )).toEqual([{ url: mockPost, active: true }]);
 });
 
+
+test('PERF-TWM-03 複数タブ・ページ再読み込み・Chromium 再起動で最後の音量を復元する', async ({ extension: { context, worker, restart } }) => {
+  const source = await context.newPage();
+  const receiver = await context.newPage();
+  await Promise.all([source.goto(home), receiver.goto(home)]);
+  const sourceVideo = source.locator('video');
+  const receiverVideo = receiver.locator('video');
+  await expect(sourceVideo).toHaveJSProperty('volume', 0.3);
+  await expect(receiverVideo).toHaveJSProperty('volume', 0.3);
+  const volume = await sourceVideo.evaluate(async video => {
+    const canvas = document.createElement('canvas');
+    const frame = canvas.getContext('2d');
+    const stream = canvas.captureStream(0);
+    const track = stream.getVideoTracks()[0];
+    video.muted = true;
+    video.srcObject = stream;
+    const playing = video.play();
+    track.requestFrame();
+    frame.fillRect(0, 0, 10, 10);
+    await playing;
+    const rect = video.getBoundingClientRect();
+    for (const deltaY of [-100, 100, -100, 100, -100]) {
+      video.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY,
+        clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 }));
+    }
+    return video.volume;
+  });
+  expect(volume).toBe(0.35);
+  await expect.poll(() => worker.evaluate(async () => (await chrome.storage.local.get('videoVolume')).videoVolume)).toBe(0.35);
+  await expect(receiverVideo).toHaveJSProperty('volume', 0.35);
+  await receiver.reload();
+  await expect(receiverVideo).toHaveJSProperty('volume', 0.35);
+
+  const restarted = await restart();
+  const page = await restarted.context.newPage();
+  await page.goto(home);
+  await expect(page.locator('video')).toHaveJSProperty('volume', 0.35);
+  const popup = await restarted.context.newPage();
+  await popup.goto(popupUrl(restarted.worker));
+  await expect(popup.locator('#volumeValue')).toHaveText('35%');
+});

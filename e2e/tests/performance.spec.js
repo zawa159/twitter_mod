@@ -9,14 +9,18 @@ const origin = 'https://x.com';
 async function install(context) {
   await context.route(/^https?:\/\//, route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><meta charset="utf-8"><main></main>' }));
   await context.addInitScript(() => {
-    const metrics = window.metrics = { filters: 0, trees: 0, videos: 0, observers: 0, shadowObservers: 0, intervals: 0, writes: 0, notifications: 0 };
+    const metrics = window.metrics = { filters: 0, trees: 0, videos: 0, observers: 0, shadowObservers: 0, intervals: 0, writes: 0, notifications: 0, notificationVideoSearches: 0, notificationScans: 0 };
+    let notifyingVolume = false;
     const filter = 'button,[role="button"],[role="combobox"]';
     for (const Type of [Document, DocumentFragment, Element]) {
       const query = Type.prototype.querySelectorAll;
       Type.prototype.querySelectorAll = function (selector) {
         if (selector === filter) metrics.filters++;
         if (selector === '*') metrics.trees++;
-        if (selector === 'video' && this === document) metrics.videos++;
+        if (selector === 'video' && this === document) {
+          metrics.videos++;
+          if (notifyingVolume) metrics.notificationVideoSearches++;
+        }
         return query.call(this, selector);
       };
     }
@@ -53,13 +57,23 @@ async function install(context) {
       metrics.intervals = activeIntervals.size;
       clear(id);
     };
+    const timeout = window.setTimeout;
+    window.setTimeout = (callback, ...args) => {
+      if (notifyingVolume && callback.name === 'executeFunctions') metrics.notificationScans++;
+      return timeout(callback, ...args);
+    };
     const listeners = [];
     const storage = new BroadcastChannel('twitter-mod-test-storage');
     const storageKey = 'twitter-mod-test-storage';
     const read = () => JSON.parse(localStorage.getItem(storageKey) || '{}');
     const notify = changes => {
-      if ('videoVolume' in changes) metrics.notifications++;
-      for (const listener of listeners) listener(changes, 'local');
+      notifyingVolume = 'videoVolume' in changes;
+      if (notifyingVolume) metrics.notifications++;
+      try {
+        for (const listener of listeners) listener(changes, 'local');
+      } finally {
+        notifyingVolume = false;
+      }
     };
     storage.onmessage = ({ data }) => notify(data);
     globalThis.chrome = {
@@ -170,6 +184,63 @@ test('PERF-TWM-02 タイムラインと投稿詳細の静止4タブでDMの周�
   performanceLog('idle', result);
   expect(result.filters).toBe(0);
   expect(result.trees).toBe(0);
+});
+
+test('PERF-TWM-03 ホイールと音量ドラッグを即時反映し書き込み・別タブ通知を集約する', async ({ context }) => {
+  const player = () => {
+    document.querySelector('main').innerHTML = '<div data-testid="videoPlayer"><video width="360" height="180"></video>' +
+      '<input data-testid="volumeSlider" type="range" aria-label="音量"></div><div data-testid="videoPlayer"><video></video></div>';
+    const video = document.querySelector('video');
+    const slider = document.querySelector('input');
+    Object.defineProperty(video, 'paused', { value: false });
+    // 模擬プレイヤーの標準音量表示。サイト標準 UI の実機確認は別途実施する。
+    video.addEventListener('volumechange', () => { slider.value = Math.round(video.volume * 100); });
+    slider.addEventListener('input', () => { video.volume = Number(slider.value) / 100; });
+  };
+  const first = await pageWithApp(context, '/home', player);
+  const second = await pageWithApp(context, '/fixture/status/3', player);
+  for (const page of [first, second]) await expect(page.locator('video').first()).toHaveJSProperty('volume', 0.3);
+  const before = await second.evaluate(() => ({ ...metrics }));
+  const response = await first.evaluate(async () => {
+    const video = document.querySelector('video');
+    const slider = document.querySelector('input');
+    const bounds = video.getBoundingClientRect();
+    const actionTimes = [];
+    const pause = () => new Promise(resolve => setTimeout(resolve, 8));
+    for (let i = 0; i < 15; i++) {
+      const start = performance.now();
+      video.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: i % 2 ? 100 : -100,
+        clientX: bounds.left + 2, clientY: bounds.top + 2 }));
+      const elapsed = performance.now() - start;
+      if (video.volume !== (i % 2 ? 0.3 : 0.35)) throw new Error('wheel response did not match the current input');
+      actionTimes.push(elapsed);
+      await pause();
+    }
+    for (let i = 0; i < 12; i++) {
+      slider.value = 40 + i;
+      slider.dispatchEvent(new Event('input', { bubbles: true }));
+      await pause();
+    }
+    actionTimes.sort((a, b) => a - b);
+    return { medianMs: actionTimes[7], maxMs: actionTimes.at(-1), volume: video.volume };
+  });
+  expect(response.volume).toBe(0.51);
+  await expect(first.locator('input')).toHaveValue('51');
+  await expect(second.locator('video').first()).toHaveJSProperty('volume', 0.51);
+  await expect(second.locator('video').last()).toHaveJSProperty('volume', 0.51);
+  const writes = await first.evaluate(() => metrics.writes);
+  const after = await second.evaluate(() => ({ ...metrics }));
+  performanceLog('volume', { writes, notifications: after.notifications - before.notifications, videoSearches: after.videos - before.videos,
+    notificationVideoSearches: after.notificationVideoSearches - before.notificationVideoSearches,
+    notificationScans: after.notificationScans - before.notificationScans, ...response });
+  expect(writes).toBeLessThanOrEqual(5);
+  expect(after.notifications - before.notifications).toBeLessThanOrEqual(5);
+  // 初期描画やメタデータ用の共通走査は通知と無関係に動く。通知自身の検索・再走査予約はどちらもゼロを要求する。
+  expect(after.notificationVideoSearches - before.notificationVideoSearches).toBe(0);
+  expect(after.notificationScans - before.notificationScans).toBe(0);
+  // 再読み込み時も保存値を取り直す。
+  const reloaded = await pageWithApp(context, '/home', player);
+  await expect(reloaded.locator('video').first()).toHaveJSProperty('volume', 0.51);
 });
 
 test('PERF-TWM-01 失敗・手動中断・チャット差し替え・設定変更でマスクと参照を解放する', async ({ context }) => {

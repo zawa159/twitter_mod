@@ -214,11 +214,12 @@
       const changed = {};
       for (const [key, change] of Object.entries(changes)) {
         if (!(key in app.defaults)) continue;
+        if (key === 'videoVolume' && !app.acceptStoredVolume(change.newValue)) continue;
         app.settings[key] = app.normalize(key, change.newValue);
         changed[key] = app.settings[key];
       }
       if (!Object.keys(changed).length) return;
-      syncFeatures();
+      if (Object.keys(changed).some(key => key !== 'videoVolume')) syncFeatures();
       for (const feature of app.features) if (active.has(feature.id)) run(feature, 'onSettingsChanged', changed);
     });
     syncFeatures();
@@ -229,7 +230,12 @@
       dmMutations(document, records);
     });
     observer.observe(document, { ...dmObserverOptions, attributeFilter: [...new Set([...commonAttributes, ...dmObserverOptions.attributeFilter])] });
-    document.addEventListener('visibilitychange', () => { if (dmActive) refreshDm(); });
+    document.addEventListener('visibilitychange', () => {
+      if (dmActive) refreshDm();
+      if (document.hidden) app.flushVideoVolume();
+    });
+    window.addEventListener('pagehide', app.flushVideoVolume);
+    window.addEventListener('blur', app.flushVideoVolume);
     window.addEventListener('popstate', checkNavigation);
     window.addEventListener('hashchange', checkNavigation);
     window.addEventListener('focus', scheduleScan);
